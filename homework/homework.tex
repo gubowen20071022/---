@@ -1,0 +1,101 @@
+\documentclass[UTF8,a4paper]{ctexart}
+
+\usepackage[left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+
+\setstretch{1.5}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0pt}
+\pagestyle{plain}
+
+\ctexset{
+	section={
+		format=\centering\heiti\zihao{-3},
+		beforeskip=1.0ex,
+		afterskip=0.8ex
+	},
+	subsection={
+		format=\raggedright\heiti\zihao{4},
+		beforeskip=0.8ex,
+		afterskip=0.5ex
+	}
+}
+
+\title{向量数据库驱动的先进RAG架构}
+\date{\today}
+\begin{document}
+
+\zihao{-4}
+
+\maketitle
+
+\begin{abstract}
+生成式人工智能进入工业落地阶段后，幻觉、知识滞后和私有数据访问受限成为大语言模型最突出的工程问题。检索增强生成（RAG）通过“先检索、后生成”的方式，把外部知识库纳入模型上下文，从而显著提升回答的可追溯性与时效性。随着企业数据规模持续增长，向量数据库逐渐从单纯存储工具演化为语义检索、权限过滤、混合搜索与实时更新的核心基础设施。本文围绕先进 RAG 的关键技术展开，重点讨论 HNSW 索引、混合检索、重排序、带过滤条件的向量搜索以及云原生存储创新，并总结其在企业知识库、电商搜索与多模态应用中的价值。最后，本文展望了从检索增强生成走向 Agentic RAG 的发展趋势。
+\end{abstract}
+
+\noindent\textbf{关键词：}向量数据库；检索增强生成；HNSW；混合检索；过滤向量搜索；Agentic RAG
+
+\section{引言}
+
+大语言模型虽然具备较强的生成能力，但其知识来源本质上仍受限于训练数据和参数记忆。当用户提出超出模型知识边界的问题时，模型容易生成看似合理却不准确的内容，即“幻觉”。在金融、医疗、法律和企业内部知识问答等场景中，这类错误会直接影响系统可信度，因此需要一种能够把外部知识稳定接入生成模型的方法。
+
+RAG 正是为此而生。它先利用检索模块从知识库中找到相关上下文，再将这些上下文与用户问题共同输入大模型，使回答建立在证据基础之上。与纯生成方案相比，RAG 更适合知识更新频繁、数据分散且权限要求严格的业务环境。对于今天的企业 AI 系统来说，决定 RAG 上限的关键，不只是模型能力本身，更在于向量数据库是否能够在大规模数据下同时保证召回率、时延和安全性。
+
+\section{关键技术及发展趋势}
+
+向量数据库驱动的先进 RAG 通常由分块、索引、召回、重排序和过滤等多个环节组成。首先是文档分块。相比固定字符数切分，按标题、段落和章节进行上下文感知分块更能保持语义完整性，有助于后续检索得到“信息闭环”更强的片段。
+
+其次是索引结构。HNSW 是目前最常见的近似最近邻算法之一，它通过多层小世界图实现高效搜索：上层负责快速跳转，下层负责精细定位。实际应用中，HNSW 往往配合产品量化等压缩方法，在尽量控制内存占用的同时维持较高召回率。对于十亿级数据规模的场景，这类索引结构决定了向量数据库能否真正进入生产系统。
+
+再次是混合检索。纯向量搜索擅长捕捉语义相似性，但在编号、缩写、型号和规则条款等场景下，关键词检索仍然不可替代。因此，先进 RAG 往往将 BM25 等稀疏检索与向量检索结合起来，通过加权融合或学习排序提高稳定性。很多企业搜索和电商系统已经证明，混合检索比单一向量检索更适合真实业务场景。
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{2.3cm}p{3.1cm}p{4.3cm}p{3.2cm}}
+\toprule
+名称 & 主要特点 & 核心优势 & 典型场景 \\
+\midrule
+Milvus & 开源分布式向量数据库 & 云原生架构、适合高吞吐写入与大规模检索 & 企业知识库、多模态检索 \\
+Qdrant & 面向可组合检索设计 & Filterable HNSW、过滤能力强 & 实时 RAG、边缘 AI \\
+Weaviate & 原生混合搜索支持 & BM25 与向量检索融合 & 企业搜索、语义推荐 \\
+pgvector & PostgreSQL 扩展方案 & 与关系型数据库集成紧密 & 中小规模应用、平滑升级 \\
+\bottomrule
+\end{tabular}
+\caption{主流向量数据库的技术定位}
+\end{table}
+
+重排序是先进 RAG 的最后一道“精炼”工序。初检返回的 Top-K 结果往往包含噪声，因此通常需要交叉编码器或更强的排序模型重新打分，筛出最相关的少量片段后再送入大语言模型。这样既能减少 Token 消耗，也能提高回答的准确度与一致性。
+
+带过滤条件的向量搜索也是企业场景中的关键能力。实际业务通常不会只看语义相似度，还会附加时间、行业、权限、地域等约束。对于这类任务，预过滤可能因候选集过小而影响检索效果，后过滤又可能错过满足条件的结果，因此更先进的做法是在向量搜索过程中同步执行过滤，也就是就地过滤。它能够在结构化约束和语义召回之间取得更好的平衡。
+
+在存储层面，云原生 WAL 和对象存储解耦正在成为重要趋势。其核心思想是把写入日志和计算层分离，从而更好地适配弹性扩展、故障恢复和低成本持久化。随着企业数据量继续增长，向量数据库将从“能查”走向“查得快、查得准、查得安全”。
+
+\section{总结}
+
+向量数据库已经不再只是 RAG 的附属组件，而是整个系统能否落地的基础引擎。它决定了知识如何被切分、存储、索引、过滤和重排，也决定了生成模型能否在实时性和可信性之间取得平衡。面向未来，先进 RAG 会进一步走向 Agentic RAG，即由智能体自主决定检索策略、调用工具并整合多轮上下文。
+
+总体来看，向量数据库驱动的先进 RAG 本质上是在构建一个可更新、可追溯、可治理的知识运行环境。对于企业级 AI 应用而言，这种能力比单纯提升生成质量更关键，因为它直接决定了系统是否能够真正进入核心业务流程。
+
+\begin{thebibliography}{9}
+\bibitem{gollapudi2023filtered}
+S. Gollapudi, et al. Filtered-DiskANN: Graph Algorithms for Approximate Nearest Neighbor Search with Filters. WWW, 2023.
+
+\bibitem{patel2024acorn}
+L. Patel, et al. ACORN: Performant and Predicate-Agnostic Search Over Vector Embeddings and Structured Data. SIGMOD, 2024.
+
+\bibitem{zilliz2025woodpecker}
+Zilliz Engineering. We Replaced Kafka/Pulsar with Woodpecker for Milvus: Architecture and Benchmarks. 2025.
+
+\bibitem{malkov2020hnsw}
+Y. A. Malkov and D. A. Yashunin. Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs. TPAMI, 2020.
+
+\bibitem{chronis2025filtered}
+Y. Chronis, et al. Filtered Vector Search: State-of-the-art and Research Opportunities. VLDB, 2025.
+\end{thebibliography}
+
+\end{document}
